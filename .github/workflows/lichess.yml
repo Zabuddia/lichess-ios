@@ -1,0 +1,45 @@
+name: Lichess for iDroid
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/lichess.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: lichess-org/mobile
+          ref: v0.33.1
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: pubspec.yaml
+          channel: stable
+
+      - name: Generate Lichess code
+        run: |
+          flutter pub get
+          dart run build_runner build
+
+      - name: Build for iPhone
+        run: flutter build ios --release --no-codesign --dart-define=LICHESS_HOST=lichess.org
+
+      - name: Package unsigned app
+        run: |
+          mkdir Payload
+          mv build/ios/iphoneos/*.app Payload/
+          zip -qry Lichess.ipa Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Lichess.ipa
+          archive: false
+          retention-days: 7
